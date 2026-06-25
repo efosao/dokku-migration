@@ -74,19 +74,26 @@ for app in "${APPS[@]}"; do
   if [ -f "$TEMP_DIR/apps/$app/app.docker.tar.gz" ]; then
     log "Importing Docker image for $app..."
     $DEST_SCP "$TEMP_DIR/apps/$app/app.docker.tar.gz" "${DEST_SERVER_USER:-root}@$DEST_SERVER_IP:/tmp/"
-    $DEST_SSH "docker load < /tmp/app.docker.tar.gz"
+    load_output=$($DEST_SSH "docker load < /tmp/app.docker.tar.gz")
+    echo "$load_output"
     $DEST_SSH "rm /tmp/app.docker.tar.gz"
     
     # Get image ID and tag
     app_image_id=$(cat "$TEMP_DIR/apps/$app/image_id" 2>/dev/null || echo "")
     app_image_tag=$(cat "$TEMP_DIR/apps/$app/image_tag" 2>/dev/null || echo "")
+    loaded_image_ref=$(printf "%s\n" "$load_output" | awk -F': ' '/Loaded image: / {print $2; exit} /Loaded image ID: / {print $2; exit}')
     
-    if [[ -n "$app_image_id" && -n "$app_image_tag" ]]; then
-      # Tag the image directly as dokku app image
-      $DEST_SSH "docker tag $app_image_id dokku/$app:latest"
-      log "Tagged Docker image for $app"
+    if [[ -n "$loaded_image_ref" ]]; then
+      $DEST_SSH "docker tag '$loaded_image_ref' dokku/$app:latest"
+      log "Tagged loaded Docker image for $app"
+    elif [[ -n "$app_image_tag" ]] && $DEST_SSH "docker image inspect '$app_image_tag' > /dev/null 2>&1"; then
+      $DEST_SSH "docker tag '$app_image_tag' dokku/$app:latest"
+      log "Tagged Docker image for $app from saved tag"
+    elif [[ -n "$app_image_id" ]] && $DEST_SSH "docker image inspect '$app_image_id' > /dev/null 2>&1"; then
+      $DEST_SSH "docker tag '$app_image_id' dokku/$app:latest"
+      log "Tagged Docker image for $app from saved image ID"
     else
-      log "WARNING: Missing image ID or tag for $app"
+      log "WARNING: Unable to find a loaded Docker image to tag for $app"
     fi
     
     log "Imported Docker image for $app"
