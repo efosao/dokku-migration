@@ -97,7 +97,7 @@ for db in "${DBS[@]}"; do
  
   # Upload the database dump
   log "Uploading database dump for $db..."
-  $DEST_SCP "$DB_DUMP_PATH" "root@$DEST_SERVER_IP:/tmp/$db.dump"
+  $DEST_SCP "$DB_DUMP_PATH" "${DEST_SERVER_USER:-root}@$DEST_SERVER_IP:/tmp/$db.dump"
 
   # Import the data
   log "Importing database dump..."

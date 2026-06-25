@@ -2,16 +2,22 @@
 
 # ===== Server Configuration =====
 # Source server configuration
-SOURCE_SERVER_NAME="source-server"
-SOURCE_SERVER_IP="192.168.1.100"
+# By default, the source is the machine running dokku-migration.
+SOURCE_MODE="local"
+SOURCE_SERVER_NAME="local-source"
+
+# For a remote source server, set SOURCE_MODE="ssh" and fill these in:
+# SOURCE_SERVER_IP="192.168.1.100"
+# SOURCE_SERVER_USER="root"
 SOURCE_SERVER_PORT="22"
-SOURCE_SERVER_KEY="~/.ssh/id_rsa"
+SOURCE_SERVER_KEY="/home/your-user/.ssh/id_rsa"
 
 # Destination server configuration
 DEST_SERVER_NAME="dest-server"
 DEST_SERVER_IP="192.168.1.200"
+DEST_SERVER_USER="root"
 DEST_SERVER_PORT="22"
-DEST_SERVER_KEY="~/.ssh/id_rsa"
+DEST_SERVER_KEY="/home/your-user/.ssh/id_rsa"
 
 # ===== Apps and Databases =====
 # Define apps and databases to migrate

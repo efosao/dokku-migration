@@ -103,8 +103,11 @@ dokku-migration \
 
 | Option | Description | Default |
 |--------|-------------|---------|
-| `SOURCE_SERVER_IP` | Source server IP address | - |
+| `SOURCE_MODE` | Source mode: `local` to export from the current machine, or `ssh` for a remote source | local |
+| `SOURCE_SERVER_IP` | Source server IP address or hostname, only required when `SOURCE_MODE="ssh"` | localhost |
+| `SOURCE_SERVER_USER` | Source SSH user when `SOURCE_MODE="ssh"` | root |
 | `DEST_SERVER_IP` | Destination server IP address | - |
+| `DEST_SERVER_USER` | Destination SSH user | root |
 | `SOURCE_SERVER_PORT` | Source server SSH port | 22 |
 | `DEST_SERVER_PORT` | Destination server SSH port | 22 |
 | `SOURCE_SERVER_KEY` | Source server SSH key file | ~/.ssh/id_rsa |
@@ -121,10 +124,22 @@ dokku-migration \
 dokku-migration --apps "app1 app2" --dbs "db1 db2" run-all
 ```
 
+### Migrate from the current Dokku server
+
+Run the tool on the source Dokku server and set only the destination server details:
+
+```bash
+dokku-migration \
+  --dest remote-server-2.example.com \
+  --dest-key /home/your-user/.ssh/server2_key \
+  run-all
+```
+
 ### Migrate between remote servers
 
 ```bash
 dokku-migration \
+  --source-mode ssh \
   --source remote-server-1.example.com \
   --dest remote-server-2.example.com \
   --source-key ~/.ssh/server1_key \

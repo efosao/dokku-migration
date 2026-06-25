@@ -73,7 +73,7 @@ for app in "${APPS[@]}"; do
   # Import Docker image if available
   if [ -f "$TEMP_DIR/apps/$app/app.docker.tar.gz" ]; then
     log "Importing Docker image for $app..."
-    $DEST_SCP "$TEMP_DIR/apps/$app/app.docker.tar.gz" "root@$DEST_SERVER_IP:/tmp/"
+    $DEST_SCP "$TEMP_DIR/apps/$app/app.docker.tar.gz" "${DEST_SERVER_USER:-root}@$DEST_SERVER_IP:/tmp/"
     $DEST_SSH "docker load < /tmp/app.docker.tar.gz"
     $DEST_SSH "rm /tmp/app.docker.tar.gz"
     
@@ -96,7 +96,7 @@ for app in "${APPS[@]}"; do
   
   # Import environment variables using custom function
   if [ -f "$TEMP_DIR/apps/$app/env" ]; then
-    import_env_vars "$app" "$TEMP_DIR/apps/$app/env" "$DEST_SSH"
+    import_env_vars "$app" "$TEMP_DIR/apps/$app/env" "$DEST_SSH" "$DEST_SCP" "${DEST_SERVER_USER:-root}@$DEST_SERVER_IP"
     log "Imported environment variables for $app"
   else
     log "WARNING: No environment file found for $app"
@@ -190,7 +190,7 @@ for app in "${APPS[@]}"; do
           
           # Transfer and extract volume data
           if [ -f "$TEMP_DIR/volumes/$app/$volume_name.tar.gz" ]; then
-            $DEST_SCP "$TEMP_DIR/volumes/$app/$volume_name.tar.gz" "root@$DEST_SERVER_IP:/tmp/"
+            $DEST_SCP "$TEMP_DIR/volumes/$app/$volume_name.tar.gz" "${DEST_SERVER_USER:-root}@$DEST_SERVER_IP:/tmp/"
             $DEST_SSH "mkdir -p /var/lib/dokku/data/storage/$host_path && tar -xzf /tmp/$volume_name.tar.gz -C /var/lib/dokku/data/storage/ && rm /tmp/$volume_name.tar.gz"
             log "Imported volume data for $volume_name"
           fi

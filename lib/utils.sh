@@ -25,7 +25,7 @@ log() {
 validate_config() {
   local errors=0
   
-  if [ -z "$SOURCE_SERVER_IP" ]; then
+  if [ "${SOURCE_MODE:-ssh}" = "ssh" ] && [ -z "$SOURCE_SERVER_IP" ]; then
     echo -e "${RED}ERROR: SOURCE_SERVER_IP is not set${NC}"
     ((errors++))
   fi
@@ -64,11 +64,33 @@ test_ssh_connection() {
   fi
 }
 
+# Function to test local source prerequisites
+test_local_source() {
+  echo -e "Testing local source..."
+
+  if ! command -v dokku > /dev/null 2>&1; then
+    echo -e "${RED}✗ dokku command not found on local source${NC}"
+    return 1
+  fi
+
+  if ! command -v docker > /dev/null 2>&1; then
+    echo -e "${RED}✗ docker command not found on local source${NC}"
+    return 1
+  fi
+
+  echo -e "${GREEN}✓ Local source is available${NC}"
+  return 0
+}
+
 # Function to test all configured SSH connections
 test_connections() {
   local errors=0
 
-  if [ -z "${SOURCE_SSH:-}" ]; then
+  if [ "${SOURCE_MODE:-ssh}" = "local" ]; then
+    if ! test_local_source; then
+      ((errors++))
+    fi
+  elif [ -z "${SOURCE_SSH:-}" ]; then
     echo -e "${RED}ERROR: SOURCE_SSH is not set${NC}"
     ((errors++))
   elif ! test_ssh_connection "${SOURCE_SERVER_NAME:-source}" "$SOURCE_SSH"; then
@@ -83,6 +105,19 @@ test_connections() {
   fi
 
   return $errors
+}
+
+# Function to copy a file from the configured source into a local destination
+fetch_source_file() {
+  local source_path="$1"
+  local destination="$2"
+
+  if [ "${SOURCE_MODE:-ssh}" = "local" ]; then
+    cp "$source_path" "$destination"
+  else
+    local source_user="${SOURCE_SERVER_USER:-root}"
+    $SOURCE_SCP "$source_user@$SOURCE_SERVER_IP:$source_path" "$destination"
+  fi
 }
 
 # Function to check if an app exists on the destination server
@@ -126,6 +161,8 @@ import_env_vars() {
   local app="$1"
   local env_file="$2"
   local ssh_command="$3"
+  local scp_command="${4:-}"
+  local remote_target="${5:-}"
   
   # Create a temporary script to parse and import the environment variables
   local temp_script=$(mktemp)
@@ -176,13 +213,20 @@ EOF
   local temp_script_name=$(basename "$temp_script")
   
   # Copy the script to the server
-  scp_command=$(echo "$ssh_command" | sed 's/ssh/scp/' | sed 's/ root@.*$//')
-  $scp_command "$temp_script" "root@$(echo "$ssh_command" | grep -oP '(?<=root@)[^\s]+')":/tmp/
+  if [ -z "$remote_target" ]; then
+    remote_target="${ssh_command##* }"
+  fi
+
+  if [ -z "$scp_command" ]; then
+    scp_command=$(echo "$ssh_command" | sed 's/^ssh/scp/' | sed 's/ -p / -P /' | sed "s/ $remote_target$//")
+  fi
+
+  $scp_command "$temp_script" "$remote_target":/tmp/
   $ssh_command "chmod +x /tmp/$temp_script_name"
   
   # Copy the env file to the server
   local env_file_name=$(basename "$env_file")
-  $scp_command "$env_file" "root@$(echo "$ssh_command" | grep -oP '(?<=root@)[^\s]+')":/tmp/
+  $scp_command "$env_file" "$remote_target":/tmp/
   
   # Execute the script
   $ssh_command "bash /tmp/$temp_script_name $app /tmp/$env_file_name"

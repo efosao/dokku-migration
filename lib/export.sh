@@ -40,7 +40,11 @@ test_connections
 echo -e "${YELLOW}This script will export the following apps and databases:${NC}"
 printf "Apps: %s\n" "${APPS[@]}"
 printf "Databases: %s\n" "${DBS[@]}"
-echo -e "${YELLOW}From $SOURCE_SERVER_NAME ($SOURCE_SERVER_IP)${NC}"
+if [ "${SOURCE_MODE:-ssh}" = "local" ]; then
+  echo -e "${YELLOW}From local source ($SOURCE_SERVER_NAME)${NC}"
+else
+  echo -e "${YELLOW}From $SOURCE_SERVER_NAME ($SOURCE_SERVER_USER@$SOURCE_SERVER_IP)${NC}"
+fi
 read -p "Do you want to continue? (y/n) " -n 1 -r
 echo
 if [[ ! $REPLY =~ ^[Yy]$ ]]; then
@@ -101,7 +105,7 @@ for app in "${APPS[@]}"; do
           $SOURCE_SSH "cd /var/lib/dokku/data/storage && tar -czf /tmp/$volume_name.tar.gz $host_path" || log "${YELLOW}Failed to create tar archive for volume $volume_name${NC}"
           
           log "Downloading volume archive..."
-          $SOURCE_SCP "root@$SOURCE_SERVER_IP:/tmp/$volume_name.tar.gz" "$TEMP_DIR/volumes/$app/"
+          fetch_source_file "/tmp/$volume_name.tar.gz" "$TEMP_DIR/volumes/$app/"
           $SOURCE_SSH "rm /tmp/$volume_name.tar.gz"
           
           log "Exported volume $volume_name for $app"
@@ -130,7 +134,7 @@ for app in "${APPS[@]}"; do
     $SOURCE_SSH "docker save $app_image | gzip > /tmp/$app.docker.tar.gz"
     
     log "Downloading Docker image archive..."
-    $SOURCE_SCP "root@$SOURCE_SERVER_IP:/tmp/$app.docker.tar.gz" "$TEMP_DIR/apps/$app/app.docker.tar.gz"
+    fetch_source_file "/tmp/$app.docker.tar.gz" "$TEMP_DIR/apps/$app/app.docker.tar.gz"
     $SOURCE_SSH "rm /tmp/$app.docker.tar.gz"
     log "Exported Docker image for $app"
   else

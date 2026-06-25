@@ -42,6 +42,9 @@ print_help() {
     echo -e "  -c, --config FILE   Use specific config file (default: ~/.dokku-migration-config)"
     echo -e "  -s, --source IP     Source server IP address"
     echo -e "  -d, --dest IP       Destination server IP address"
+    echo -e "  --source-mode MODE  Source mode: local or ssh (default: local)"
+    echo -e "  --source-user USER  Source SSH user when source mode is ssh (default: root)"
+    echo -e "  --dest-user USER    Destination SSH user (default: root)"
     echo -e "  --source-port PORT  Source server SSH port (default: 22)"
     echo -e "  --dest-port PORT    Destination server SSH port (default: 22)"
     echo -e "  --source-key FILE   Source server SSH key file (default: ~/.ssh/id_rsa)"
@@ -70,16 +73,26 @@ load_config() {
     source "$config_file"
     
     # Set defaults if not specified in config
+    SOURCE_MODE="${SOURCE_MODE:-local}"
     SOURCE_SERVER_PORT="${SOURCE_SERVER_PORT:-22}"
     DEST_SERVER_PORT="${DEST_SERVER_PORT:-22}"
     SOURCE_SERVER_KEY="${SOURCE_SERVER_KEY:-~/.ssh/id_rsa}"
     DEST_SERVER_KEY="${DEST_SERVER_KEY:-~/.ssh/id_rsa}"
-    SOURCE_SERVER_NAME="${SOURCE_SERVER_NAME:-source}"
+    SOURCE_SERVER_NAME="${SOURCE_SERVER_NAME:-local-source}"
+    SOURCE_SERVER_IP="${SOURCE_SERVER_IP:-localhost}"
+    SOURCE_SERVER_USER="${SOURCE_SERVER_USER:-root}"
     DEST_SERVER_NAME="${DEST_SERVER_NAME:-destination}"
+    DEST_SERVER_USER="${DEST_SERVER_USER:-root}"
     
     # Override with command line parameters if provided
-    [ -n "$CLI_SOURCE_IP" ] && SOURCE_SERVER_IP="$CLI_SOURCE_IP"
+    [ -n "$CLI_SOURCE_MODE" ] && SOURCE_MODE="$CLI_SOURCE_MODE"
+    if [ -n "$CLI_SOURCE_IP" ]; then
+        SOURCE_SERVER_IP="$CLI_SOURCE_IP"
+        SOURCE_MODE="ssh"
+    fi
     [ -n "$CLI_DEST_IP" ] && DEST_SERVER_IP="$CLI_DEST_IP"
+    [ -n "$CLI_SOURCE_USER" ] && SOURCE_SERVER_USER="$CLI_SOURCE_USER"
+    [ -n "$CLI_DEST_USER" ] && DEST_SERVER_USER="$CLI_DEST_USER"
     [ -n "$CLI_SOURCE_PORT" ] && SOURCE_SERVER_PORT="$CLI_SOURCE_PORT"
     [ -n "$CLI_DEST_PORT" ] && DEST_SERVER_PORT="$CLI_DEST_PORT"
     [ -n "$CLI_SOURCE_KEY" ] && SOURCE_SERVER_KEY="$CLI_SOURCE_KEY"
@@ -96,16 +109,26 @@ load_config() {
         IFS=' ' read -r -a DBS <<< "$CLI_DBS"
     fi
     
-    # Define SSH commands
-    SOURCE_SSH="ssh -i $SOURCE_SERVER_KEY -p $SOURCE_SERVER_PORT root@$SOURCE_SERVER_IP"
-    DEST_SSH="ssh -i $DEST_SERVER_KEY -p $DEST_SERVER_PORT root@$DEST_SERVER_IP"
+    if [ "$SOURCE_MODE" != "local" ] && [ "$SOURCE_MODE" != "ssh" ]; then
+        echo -e "${RED}SOURCE_MODE must be either local or ssh${NC}"
+        exit 1
+    fi
 
-    # Define SCP commands
-    SOURCE_SCP="scp -i $SOURCE_SERVER_KEY -P $SOURCE_SERVER_PORT"
+    # Define source command runner
+    if [ "$SOURCE_MODE" = "local" ]; then
+        SOURCE_SSH="bash -c"
+        SOURCE_SCP="cp"
+    else
+        SOURCE_SSH="ssh -i $SOURCE_SERVER_KEY -p $SOURCE_SERVER_PORT $SOURCE_SERVER_USER@$SOURCE_SERVER_IP"
+        SOURCE_SCP="scp -i $SOURCE_SERVER_KEY -P $SOURCE_SERVER_PORT"
+    fi
+
+    # Define destination SSH/SCP commands
+    DEST_SSH="ssh -i $DEST_SERVER_KEY -p $DEST_SERVER_PORT $DEST_SERVER_USER@$DEST_SERVER_IP"
     DEST_SCP="scp -i $DEST_SERVER_KEY -P $DEST_SERVER_PORT"
-    
+
     # Validate required config
-    if [ -z "$SOURCE_SERVER_IP" ]; then
+    if [ "$SOURCE_MODE" = "ssh" ] && [ -z "$SOURCE_SERVER_IP" ]; then
         echo -e "${RED}Source server IP is required${NC}"
         exit 1
     fi
@@ -251,14 +274,17 @@ create_temp_config() {
 #!/bin/bash
 
 # Source server configuration
+SOURCE_MODE="$SOURCE_MODE"
 SOURCE_SERVER_NAME="$SOURCE_SERVER_NAME"
 SOURCE_SERVER_IP="$SOURCE_SERVER_IP"
+SOURCE_SERVER_USER="$SOURCE_SERVER_USER"
 SOURCE_SERVER_PORT="$SOURCE_SERVER_PORT"
 SOURCE_SERVER_KEY="$SOURCE_SERVER_KEY"
 
 # Destination server configuration
 DEST_SERVER_NAME="$DEST_SERVER_NAME"
 DEST_SERVER_IP="$DEST_SERVER_IP"
+DEST_SERVER_USER="$DEST_SERVER_USER"
 DEST_SERVER_PORT="$DEST_SERVER_PORT"
 DEST_SERVER_KEY="$DEST_SERVER_KEY"
 
@@ -322,6 +348,18 @@ while [[ $# -gt 0 ]]; do
             ;;
         -d|--dest)
             CLI_DEST_IP="$2"
+            shift 2
+            ;;
+        --source-mode)
+            CLI_SOURCE_MODE="$2"
+            shift 2
+            ;;
+        --source-user)
+            CLI_SOURCE_USER="$2"
+            shift 2
+            ;;
+        --dest-user)
+            CLI_DEST_USER="$2"
             shift 2
             ;;
         --source-port)
