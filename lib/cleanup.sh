@@ -4,11 +4,40 @@
 set -e
 set -o pipefail
 
-# Source the utils
-source "$(dirname "$0")/dokku-migrate-utils.sh"
+# Default config file
+CONFIG_FILE=""
 
-# Get temporary directory
-TEMP_DIR=$(cat "$(dirname "$0")/migration_temp_dir.txt")
+# Parse command line arguments
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        -c|--config)
+            CONFIG_FILE="$2"
+            shift 2
+            ;;
+        *)
+            echo "Unknown option: $1"
+            exit 1
+            ;;
+    esac
+done
+
+# Check if config file is provided
+if [ -z "$CONFIG_FILE" ]; then
+    echo "Error: Config file is required"
+    echo "Usage: $0 -c CONFIG_FILE"
+    exit 1
+fi
+
+# Source the config file
+source "$CONFIG_FILE"
+
+# Source utility functions
+source "$(dirname "$0")/utils.sh"
+
+if [ -z "${TEMP_DIR:-}" ] || [ ! -d "$TEMP_DIR" ]; then
+  echo -e "${RED}Temporary directory not found: ${TEMP_DIR:-unset}${NC}"
+  exit 1
+fi
 
 # Confirm before proceeding
 echo -e "${YELLOW}This script will delete the temporary migration files in:${NC}"
@@ -23,10 +52,6 @@ fi
 # Remove the temporary directory
 rm -rf "$TEMP_DIR"
 log "Deleted temporary directory $TEMP_DIR"
-
-# Remove the temp dir file
-rm "$(dirname "$0")/migration_temp_dir.txt"
-log "Removed migration_temp_dir.txt"
 
 log "${GREEN}Cleanup completed successfully!${NC}"
 log "Migration process is now fully complete."

@@ -10,6 +10,17 @@ if [ -z "$GREEN" ]; then
 fi
 
 # ===== Configuration Functions =====
+# Function to log messages to stdout and the migration log file when available
+log() {
+  local message="$*"
+
+  echo -e "$message"
+
+  if [ -n "${TEMP_DIR:-}" ] && [ -d "$TEMP_DIR/logs" ]; then
+    echo -e "$message" >> "$TEMP_DIR/logs/migration.log"
+  fi
+}
+
 # Function to validate required config variables
 validate_config() {
   local errors=0
@@ -51,6 +62,42 @@ test_ssh_connection() {
     echo -e "${RED}✗ Failed to connect to $server_name${NC}"
     return 1
   fi
+}
+
+# Function to test all configured SSH connections
+test_connections() {
+  local errors=0
+
+  if [ -z "${SOURCE_SSH:-}" ]; then
+    echo -e "${RED}ERROR: SOURCE_SSH is not set${NC}"
+    ((errors++))
+  elif ! test_ssh_connection "${SOURCE_SERVER_NAME:-source}" "$SOURCE_SSH"; then
+    ((errors++))
+  fi
+
+  if [ -z "${DEST_SSH:-}" ]; then
+    echo -e "${RED}ERROR: DEST_SSH is not set${NC}"
+    ((errors++))
+  elif ! test_ssh_connection "${DEST_SERVER_NAME:-destination}" "$DEST_SSH"; then
+    ((errors++))
+  fi
+
+  return $errors
+}
+
+# Function to check if an app exists on the destination server
+app_exists_on_dest() {
+  local app="$1"
+
+  app_exists "$app" "$DEST_SSH"
+}
+
+# Function to check if a database exists on the destination server
+db_exists_on_dest() {
+  local db="$1"
+  local db_type="${DB_TYPE:-postgres}"
+
+  db_exists "$db" "$db_type" "$DEST_SSH"
 }
 
 # ===== Resource Existence Check Functions =====

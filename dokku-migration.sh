@@ -156,7 +156,10 @@ run_export() {
     create_temp_config "$TEMP_DIR"
     
     # Run export script
-    "$TOOL_DIR/lib/export.sh" -c "$TEMP_DIR/config.sh"
+    if ! "$TOOL_DIR/lib/export.sh" -c "$TEMP_DIR/config.sh"; then
+        echo -e "${RED}Export failed.${NC}"
+        exit 1
+    fi
     
     echo -e "${GREEN}Export completed successfully!${NC}"
     echo -e "Temporary directory: ${YELLOW}$TEMP_DIR${NC}"
@@ -178,7 +181,10 @@ run_import_db() {
     fi
     
     # Run import-db script
-    "$TOOL_DIR/lib/import-db.sh" -c "$TEMP_DIR/config.sh"
+    if ! "$TOOL_DIR/lib/import-db.sh" -c "$TEMP_DIR/config.sh"; then
+        echo -e "${RED}Database import failed.${NC}"
+        exit 1
+    fi
     
     echo -e "${GREEN}Database import completed successfully!${NC}"
 }
@@ -196,7 +202,10 @@ run_import_apps() {
     fi
     
     # Run import-apps script
-    "$TOOL_DIR/lib/import-apps.sh" -c "$TEMP_DIR/config.sh"
+    if ! "$TOOL_DIR/lib/import-apps.sh" -c "$TEMP_DIR/config.sh"; then
+        echo -e "${RED}Apps import failed.${NC}"
+        exit 1
+    fi
     
     echo -e "${GREEN}Apps import completed successfully!${NC}"
 }
@@ -214,7 +223,10 @@ run_cleanup() {
     fi
     
     # Run cleanup script
-    "$TOOL_DIR/lib/cleanup.sh" -c "$TEMP_DIR/config.sh"
+    if ! "$TOOL_DIR/lib/cleanup.sh" -c "$TEMP_DIR/config.sh"; then
+        echo -e "${RED}Cleanup failed.${NC}"
+        exit 1
+    fi
     
     # Remove last migration file
     rm "$TOOL_DIR/tmp/last_migration"
